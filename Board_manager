@@ -1,0 +1,434 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+//#include <windows.h>
+
+int vertion = 1;
+int sub_vertion = 6;
+
+
+typedef struct{int data[8], count;}Result;
+typedef struct{int x, y;}Bord_Index;
+typedef struct{Bord_Index i[226]; int count, col[2];}Index;
+typedef struct{int p, r, n, b, q, k;}Piece;
+
+char bord[2][8][8] = {'\0'}, arr[4][10] = {{'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', '\0', '\0'}, {'0', '1', '2', '3', '4', '5', '6', '7', '\0', '\0'}, {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', '\0', '\0'}, {'0', '1', '2', '3', '4', '5', '6', '7', '\0', '\0'}};
+Result err;
+int DEBUG, move = 0, move_count = 0;
+bool debug, debug_colour = false, WPP = false, BPP = false, WKC = true, BKC = true;
+Piece White = {0}, Black = {0};
+Bord_Index PP = {0,0};
+
+Result System_Generate(char position[], int length, int FM1Param, int FM2Param, int k, int mParam, int rpParam, int rp2Param, char c1Param, char c2Param, int piece, int m, bool debug_display, bool Write);
+void ind(Index* result1, Bord_Index p, Bord_Index d1, Bord_Index d2, Bord_Index d3, Bord_Index d4, Bord_Index d5, Bord_Index d6, Bord_Index e, int col1, int col2);
+void Res(Result* result1, int p, int d1, int d2, int d3, int d4, int d5, int d6, int e);
+void Add_Capture(char piece);
+int Query_Colour(char piece);
+Result initialize();
+void PRINT(int k);
+
+int main(){
+    //SetConsoleOutputCP(CP_UTF8);
+    printf("VERTION %d.%d", vertion, sub_vertion);
+    printf("\n");
+    printf("|__________CHESS_BY_REO__________|\n");
+    printf("|Welcome, this is a simple tech demo.\n");
+    printf("|Written using the c99 standard\n");
+    printf("|this programm uses no external librarys.\n");
+    printf("|Using only the win32 API, written in ~424 lines\n");
+    printf("|‾‾‾‾‾‾‾‾‾‾‾‾‾ENJOY!‾‾‾‾‾‾‾‾‾‾‾‾‾|\n");
+    printf("|______________NOTE______________|\n");
+    printf("|En passant isnt implemented bc im too lazy.\n");
+    printf("|checks and checkmates must be trakced by the user\n");
+    printf("|uses standart chess notation EG.) a1a2.\n");
+    printf("|also you can only castle king side, again, because i am too lazy\n");
+    printf("|‾‾‾‾‾‾‾‾‾‾‾‾‾‾NOTE‾‾‾‾‾‾‾‾‾‾‾‾‾‾|\n");
+    printf("\n");
+    printf("|DEBUG  : 0, FALSE / 1, TRUE   : ");
+    scanf("%d", &DEBUG);
+    debug = DEBUG;
+    initialize();
+    while(true){
+        char gob[4];
+        PRINT(0);
+        printf("\n");
+
+        char ch;
+        if (WPP) {
+        do {
+            printf("White pawn promotion (Q R B N): ");
+            if (scanf(" %c", &ch) != 1) { ch = '\0'; }
+            if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
+        } while (ch != 'Q' && ch != 'R' && ch != 'B' && ch != 'N');
+            bord[0][PP.x][PP.y] = ch;
+            WPP = false;
+        }
+        if (BPP) {
+            do {
+                printf("Black pawn promotion (q r b n): ");
+                if (scanf(" %c", &ch) != 1) { ch = '\0'; }
+                if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+            } while (ch != 'q' && ch != 'r' && ch != 'b' && ch != 'n');
+            bord[0][PP.x][PP.y] = ch;
+            BPP = false;
+        }
+
+        printf("MOVE?  : ");
+        scanf("%4s", gob);
+        System_Generate(gob, 4, 0, 0, 0, 2, 0, 3, ' ', ' ', 0, 2, debug, true);
+    }
+    return 0;
+}
+ Result initialize(){
+    char position[4];
+    System_Generate(position, 4, 0, 0, 0, 1, 0, 0, '\0', ' ', 0, 2, debug, true);
+    if(debug){
+        printf("|SYSTEM   : MSG     : SUCSEFUL INITIALIZATION \n");
+        printf("|SYSTEM   : MSG     : PLACING PIECES \n");
+    }
+        for(int i = 0; i < 8; i++){
+        bord[0][1][i] = 'P';
+        }
+        bord[0][0][0] = 'R';
+        bord[0][0][1] = 'N';
+        bord[0][0][2] = 'B';
+        bord[0][0][3] = 'Q';
+        bord[0][0][4] = 'K';
+        bord[0][0][5] = 'B';
+        bord[0][0][6] = 'N';
+        bord[0][0][7] = 'R';
+        for(int j = 0; j < 8; j++){
+        bord[0][6][j] = 'p';
+        }
+        bord[0][7][0] = 'r';
+        bord[0][7][1] = 'n';
+        bord[0][7][2] = 'b';
+        bord[0][7][3] = 'q';
+        bord[0][7][4] = 'k';
+        bord[0][7][5] = 'b';
+        bord[0][7][6] = 'n';
+        bord[0][7][7] = 'r';
+        return err;
+    }
+Result System_Generate(char position[], int length, int FM1Param, int FM2Param, int k, int mParam, int rpParam, int rp2Param, char c1Param, char c2Param, int piece, int m, bool debug_display, bool Write) {
+Result result = {0};
+Result pos = {0};
+Res(&pos, position[0], position[1], position[2], position[3], 0, 0, 0, 0);
+int w = 1;
+int b = 2;
+int count = 0;
+int count0 = 0;
+if (mParam == 1) {
+    for (int i = (FM1Param - 1) / 2; i < 8 - (FM1Param - 1) / 2; i++) {
+        for (int j = (FM2Param - 1) / 2; j < 8 - (FM2Param - 1) / 2; j++) {
+            if (bord[k][i][j] == c1Param && Write) {
+                bord[k][i][j] = c2Param;
+            }
+        }
+    }
+        mParam = rpParam;
+}
+while(mParam == 2 && count < length) { 
+    if(arr[count][count0] == '\0'){
+        if(debug_display){
+                printf("|SYSTEM  : ERROR   : %d-%d-%d-%d-%d-2\n",mParam,result.data[1],result.data[2],result.data[3],result.data[4]);
+            }
+        Res(&result, mParam, result.data[1], result.data[2], result.data[3], result.data[4], m, 0, 2);
+        return result;
+    }else{
+        if (pos.data[count] == arr[count][count0]) {
+        count++;
+        result.data[count] = count0;
+        count0 = -1;
+        }
+    }
+        count0++;
+        result.data[0] = 2;
+}
+mParam = rp2Param;
+    if(mParam == 3 && Query_Colour(bord[0][result.data[2]][result.data[1]]) - 1 == move_count % 2){
+        int w, b;
+        Bord_Index crds;
+        Index Positions = {0};
+        Index Valid_Positions = {0};
+        switch(bord[0][result.data[2]][result.data[1]]){
+            case 'P':
+                for(int i = 0; i <= 1; i++){
+                    if(bord[0][result.data[2] + i][result.data[1]] == ' '){
+                        crds.x = result.data[2] + i;
+                        crds.y = result.data[1];
+                        Valid_Positions.i[Valid_Positions.count] = crds;
+                        Valid_Positions.count++;
+                    }
+                }
+                if(result.data[2] == 1 && bord[0][result.data[2] + 2][result.data[1]] == ' '){
+                    crds.x = result.data[2] + 2;
+                    crds.y = result.data[1];
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                if((result.data[2] + 1) > 7 || (result.data[1] + 1) > 7 ? false : Query_Colour(bord[0][result.data[2] + 1][result.data[1] + 1]) == 2){
+                    crds.x = result.data[2] + 1;
+                    crds.y = result.data[1] + 1;
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                if((result.data[2] + 1) > 7 || (result.data[1] - 1) < 0 ? false : Query_Colour(bord[0][result.data[2] + 1][result.data[1] - 1]) == 2){
+                    crds.x = result.data[2] + 1;
+                    crds.y = result.data[1] - 1;
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                    break;
+            case 'p':
+                for(int i = 0; i <= 1; i++){
+                    if(bord[0][result.data[2] - i][result.data[1]] == ' '){
+                        crds.x = result.data[2] - i;
+                        crds.y = result.data[1];
+                        Valid_Positions.i[Valid_Positions.count] = crds;
+                        Valid_Positions.count++;
+                    }
+                }
+                if(result.data[2] == 6 && bord[0][result.data[2] - 2][result.data[1]] == ' '){
+                    crds.x = result.data[2] - 2;
+                    crds.y = result.data[1];
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                if((result.data[2] - 1) < 0 || (result.data[1] + 1) > 7 ? false : Query_Colour(bord[0][result.data[2] - 1][result.data[1] + 1]) == 2){
+                    crds.x = result.data[2] - 1;
+                    crds.y = result.data[1] + 1;
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                if((result.data[2] - 1) < 0 || (result.data[1] - 1) < 0 ? false : Query_Colour(bord[0][result.data[2] - 1][result.data[1] - 1]) == 2){
+                    crds.x = result.data[2] - 1;
+                    crds.y = result.data[1] - 1;
+                    Valid_Positions.i[Valid_Positions.count] = crds;
+                    Valid_Positions.count++;
+                }
+                    break;
+            case 'R':
+            ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, 2, 1);
+            Positions.count = 3;
+            move = 8;
+            break;
+            case 'r':
+            ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, 1, 2);
+            Positions.count = 3;
+            move = 8;
+            break;
+            case 'B':
+            ind(&Positions, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 2, 1);
+            Positions.count = 3;
+            move = 8;
+            break;
+            case 'b':
+            ind(&Positions, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 1, 2);
+            Positions.count = 3;
+            move = 8;
+            break;
+            case 'Q':
+            ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 2, 1);
+            Positions.count = 7;
+            move = 8;
+            break;
+            case 'q':
+            ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 1, 2);
+            Positions.count = 7;
+            move = 8;
+            break;
+            case 'N':
+            ind(&Positions, (Bord_Index){2,1}, (Bord_Index){2,-1}, (Bord_Index){-2,1}, (Bord_Index){-2,-1}, (Bord_Index){1,2}, (Bord_Index){1,-2}, (Bord_Index){-1,2}, (Bord_Index){-1,-2}, 2, 1);
+            Positions.count = 7;
+            move = 2;
+            break;
+            case 'n':
+            ind(&Positions, (Bord_Index){2,1}, (Bord_Index){2,-1}, (Bord_Index){-2,1}, (Bord_Index){-2,-1}, (Bord_Index){1,2}, (Bord_Index){1,-2}, (Bord_Index){-1,2}, (Bord_Index){-1,-2}, 1, 2);
+            Positions.count = 7;
+            move = 2;
+            break;
+            case 'K':
+            if(WKC){
+                ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,1}, (Bord_Index){0,2}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 2, 1);
+                Positions.count = 7;
+                move = 2;
+            }else{
+                ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 2, 1);
+                Positions.count = 7;
+                move = 2;
+            }
+            break;
+            case 'k':
+            if(BKC){
+                ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){0,2}, (Bord_Index){-1, -1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 1, 2);
+                Positions.count = 7;
+                move = 2;
+            }else{
+                ind(&Positions, (Bord_Index){1,0}, (Bord_Index){-1,0}, (Bord_Index){0,1}, (Bord_Index){0,-1}, (Bord_Index){1,1}, (Bord_Index){-1,-1}, (Bord_Index){-1,1}, (Bord_Index){1,-1}, 1, 2);
+                Positions.count = 7;
+                move = 2;
+            }
+            break;
+        }
+            for(int j = 0; j <= Positions.count; j++){
+            for(int i = 1; i < move; i++){
+                crds.x = result.data[2] + (Positions.i[j].x * i);
+                crds.y = result.data[1] + (Positions.i[j].y * i);
+                if(crds.x  > 7 || crds.x  < 0 || crds.y > 7 || crds.y < 0) break;
+                if(Query_Colour(bord[k][crds.x][crds.y]) == Positions.col[1]) break;
+                Valid_Positions.i[Valid_Positions.count] = crds;
+                Valid_Positions.count++;
+                if(Query_Colour(bord[k][crds.x][crds.y]) == Positions.col[0]) break;
+            }
+            }
+                        //   calculate move
+        if(debug_display){
+            printf("|SYSTEM   : START   : %d,%d\n", result.data[2], result.data[1]);
+            printf("|SYSTEM   : FINAL   : %d,%d\n", result.data[4], result.data[3]);
+            printf("|SYSTEM   : FOUND   : (%d) POSITIONS   : ",Valid_Positions.count);
+            for(int i = 0; i < Valid_Positions.count; i++){
+                printf(" (%d,%d) ,", Valid_Positions.i[i].x, Valid_Positions.i[i].y);
+            }
+            printf("\n");
+        }
+
+        for(int i = 0; i < Valid_Positions.count; i++){
+            if(Valid_Positions.i[i].x == result.data[4] && Valid_Positions.i[i].y == result.data[3]){
+                move_count++;
+                if(debug_display){
+                    printf("|SYSTEM   : MATCH   : %d,%d\n", result.data[4], result.data[3]);
+                }
+                if(Query_Colour(bord[k][result.data[4]][result.data[3]]) != 0){
+                    Add_Capture(bord[k][result.data[4]][result.data[3]]);
+                }
+                bord[0][result.data[4]][result.data[3]] = bord[0][result.data[2]][result.data[1]];
+                if(bord[0][result.data[4]][result.data[3]] == bord[0][result.data[2]][result.data[1]] && bord[0][result.data[4]][result.data[3]] == 'K' && result.data[3] - result.data[1] == 2){
+                    bord[0][0][5] = bord[0][0][7];
+                    bord[0][0][7] = ' ';
+                }
+                if(bord[0][result.data[4]][result.data[3]] == bord[0][result.data[2]][result.data[1]] && bord[0][result.data[4]][result.data[3]] == 'k' && result.data[3] - result.data[1] == 2){
+                    bord[0][7][5] = bord[0][7][7];
+                    bord[0][7][7] = ' ';
+                }
+                bord[0][result.data[2]][result.data[1]] = ' ';
+
+                if(bord[0][result.data[4]][result.data[3]] == 'P' && result.data[4] == 7){
+                    WPP = true;
+                    PP.x = result.data[4];
+                    PP.y = result.data[3];
+                }
+                if(bord[0][result.data[4]][result.data[3]] == 'p' && result.data[4] == 0){
+                    BPP = true;
+                    PP.x = result.data[4];
+                    PP.y = result.data[3];;
+                }
+                if(bord[0][result.data[4]][result.data[3]] == 'K' || bord[0][result.data[4]][result.data[3]] == 'R')WKC = false;
+                if(bord[0][result.data[4]][result.data[3]] == 'k' || bord[0][result.data[4]][result.data[3]] == 'r')BKC = false;
+            }
+
+        }
+    }
+    if(debug){
+                printf("|SYSTEM   : LOGIC   : %d-%d-%d-%d-%d-0\n",mParam,result.data[1],result.data[2],result.data[3],result.data[4]);
+    }
+    return result;
+}
+void Res(Result* result1, int p, int d1, int d2, int d3, int d4, int d5, int d6, int e) {
+    result1->data[0] = p;
+    result1->data[1] = d1;
+    result1->data[2] = d2;
+    result1->data[3] = d3;
+    result1->data[4] = d4;
+    result1->data[5] = d5;
+    result1->data[6] = d6;
+    result1->data[7] = e;
+}
+void ind(Index* result1, Bord_Index p, Bord_Index d1, Bord_Index d2, Bord_Index d3, Bord_Index d4, Bord_Index d5, Bord_Index d6, Bord_Index e, int col1, int col2) {
+    result1->i[0] = p;
+    result1->i[1] = d1;
+    result1->i[2] = d2;
+    result1->i[3] = d3;
+    result1->i[4] = d4;
+    result1->i[5] = d5;
+    result1->i[6] = d6;
+    result1->i[7] = e;
+    result1->col[0] = col1;
+    result1->col[1] = col2;
+}
+int Query_Colour(char piece){
+    if(debug_colour)printf("%c<-\n", piece);
+    if(piece == 'P' || piece == 'R' || piece == 'N' || piece == 'B' || piece == 'Q' || piece == 'K'){return 1;}
+    if(piece == 'p' || piece == 'r' || piece == 'n' || piece == 'b' || piece == 'q' || piece == 'k'){return 2;}
+    if(piece == ' '){return 0;}
+    return 4;
+
+}
+void Add_Capture(char piece){
+if(Query_Colour(piece) == 1){
+    switch(piece){
+        case 'P':
+            Black.p++;
+            break;
+        case 'R':
+            Black.r++;
+            break;
+        case 'N':
+            Black.n++;
+            break;
+        case 'B':
+            Black.b++;
+            break;
+        case 'Q':
+            Black.q++;
+            break;
+        case 'K':
+            Black.k++;
+            break;
+    }
+}
+if(Query_Colour(piece) == 2){
+    switch(piece){
+        case 'p':
+            White.p++;
+            break;
+        case 'r':
+            White.r++;
+            break;
+        case 'n':
+            White.n++;
+            break;
+        case 'b':
+            White.b++;
+            break;
+        case 'q':
+            White.q++;
+            break;
+        case 'k':
+            White.k++;
+            break;
+    }
+}
+}
+void PRINT(int k){
+    for(int i = 0; i < 40; i++)printf("\n");
+    printf("VERTION %d.%d", vertion, sub_vertion);
+    printf("\n");
+    printf("|_______________|W| ");
+    printf("CAPTURED | p: %d, r: %d, n: %d, b: %d, q: %d\n", Black.p, Black.r, Black.n, Black.b, Black.q);
+    printf("|A_B_C_D_E_F_G_H|‾|\n");
+    printf("|_______________|_| WHITE\n");
+    for(int i = 0; i <= 9; i++){
+        for(int j = 0; j <= 8; j++){
+            if(j == 8 && i < 8){
+                printf("|%d|\n", i);
+            }else{
+                if(i != 8 && i !=9) printf(" %c", bord[k][i][j]);
+            }
+        }
+    }
+    printf("|‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾|‾| BLACK\n");
+    printf("|A‾B‾C‾D‾E‾F‾G‾H|_|\n");
+    printf("|‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾|B| ");
+    printf("CAPTURED | p: %d, r: %d, n: %d, b: %d, q: %d\n", White.p, White.r, White.n, White.b, White.q);
+}
